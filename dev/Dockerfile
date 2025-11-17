@@ -1,6 +1,5 @@
-FROM ubuntu:22.04
-
-# Set up working directory
+FROM python:3.8-bullseye
+RUN mkdir workdir
 WORKDIR /workdir
 
 # Install dependencies
