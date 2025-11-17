@@ -3,6 +3,7 @@ name: Docker Image CI
 on:
   push:
     branches: [ "master", "develop", "v3" ]
+    branches: [ "master", "develop", "v3" ]
 
 jobs:
 
