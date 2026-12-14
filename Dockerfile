@@ -1,3 +1,5 @@
+FROM node:20-bullseye AS node
+
 FROM maven:3-jdk-11 AS builder
 
 RUN sed -i \
@@ -25,9 +27,8 @@ RUN echo "export GRADLE_HOME=/opt/gradle/latest" >> /etc/profile.d/gradle.sh
 RUN echo "export PATH=${GRADLE_HOME}/bin:${PATH}" >> /etc/profile.d/gradle.sh
 RUN chmod +x /etc/profile.d/gradle.sh
 
-# Install Node.js v14x
-RUN curl -fsSL https://deb.nodesource.com/setup_14.x | bash -
-RUN apt-get install -y nodejs
+# Install Node.js v20x
+COPY --from=node /usr/local /usr/local
 
 # Add source data
 ADD . /workdir
