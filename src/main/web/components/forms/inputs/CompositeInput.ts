@@ -38,7 +38,13 @@ import {
   mergeDataState,
 } from '../FieldValues';
 import { InputMapping, validateFieldConfiguration, renderFields } from '../FieldMapping';
-import { fieldInitialState, generateSubjectByTemplate, loadDefaults, tryBeginValidation } from '../FormModel';
+import {
+  fieldInitialState,
+  generateSubjectByTemplate,
+  loadDefaults,
+  SubjectTemplateSettings,
+  tryBeginValidation,
+} from '../FormModel';
 
 import {
   SingleValueInput,
@@ -61,6 +67,7 @@ import Icon from 'platform/components/ui/icon/Icon';
 export interface CompositeInputProps extends SingleValueInputProps {
   fields: ReadonlyArray<FieldDefinitionProp>;
   newSubjectTemplate?: string;
+  newSubjectTemplateSettings?: SubjectTemplateSettings;
   children?: ReactNode;
 
   /** Allows semantic-form-subject-input to edit this composite's subject IRI. */
@@ -157,7 +164,12 @@ export class CompositeInput extends SingleValueInput<ComponentProps, {}> {
     let rawComposite = createRawComposite(props.value, definitions, handler.configurationErrors);
     if (props.defaultEditSubject) {
       rawComposite = CompositeValue.set(rawComposite, {
-        subject: generateSubjectByTemplate(props.newSubjectTemplate, undefined, rawComposite),
+        subject: generateSubjectByTemplate(
+          props.newSubjectTemplate,
+          undefined,
+          rawComposite,
+          props.newSubjectTemplateSettings
+        ),
         editableSubject: true,
         suggestSubject: Boolean(props.defaultSuggestSubject),
       });
@@ -364,7 +376,8 @@ render() {
     const subject = generateSubjectByTemplate(
       this.props.newSubjectTemplate,
       undefined,
-      CompositeValue.set(model, { subject: Rdf.iri('') })
+      CompositeValue.set(model, { subject: Rdf.iri('') }),
+      this.props.newSubjectTemplateSettings
     );
     return force || subject.value !== model.subject.value
       ? CompositeValue.set(model, { subject })
@@ -378,6 +391,7 @@ render() {
 
 class CompositeHandler implements SingleValueHandler {
   readonly newSubjectTemplate: string | undefined;
+  readonly newSubjectTemplateSettings: SubjectTemplateSettings | undefined;
   readonly definitions: Immutable.Map<string, FieldDefinition>;
   readonly inputs: Immutable.Map<string, ReadonlyArray<InputMapping>>;
   readonly configurationErrors: Immutable.List<FieldError>;
@@ -385,6 +399,7 @@ class CompositeHandler implements SingleValueHandler {
 
   constructor({ baseInputProps }: SingleValueHandlerProps<CompositeInputProps>) {
     this.newSubjectTemplate = baseInputProps.newSubjectTemplate;
+    this.newSubjectTemplateSettings = baseInputProps.newSubjectTemplateSettings;
     this.definitions = normalizeDefinitons(baseInputProps.fields);
     const { inputs, errors } = validateFieldConfiguration(this.definitions, baseInputProps.children);
     this.inputs = inputs;
@@ -451,7 +466,12 @@ class CompositeHandler implements SingleValueHandler {
 
     const ownerSubject = FieldValue.isComposite(owner) ? owner.subject : undefined;
     return CompositeValue.set(sourceValue, {
-      subject: generateSubjectByTemplate(this.newSubjectTemplate, ownerSubject, sourceValue),
+      subject: generateSubjectByTemplate(
+        this.newSubjectTemplate,
+        ownerSubject,
+        sourceValue,
+        this.newSubjectTemplateSettings
+      ),
     });
   }
 }

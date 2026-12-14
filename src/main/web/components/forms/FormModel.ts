@@ -39,6 +39,19 @@ const DEFALUT_SUBJECT_TEMPLATE = '{{UUID}}';
 
 type SubjectReplacer = (placeholder: Placeholder, composite?: CompositeValue) => string;
 
+export interface SubjectTemplateSettings {
+  readonly placeholders?: {
+    readonly [name: string]: SubjectTemplateFieldSettings;
+  };
+}
+
+interface SubjectTemplateFieldSettings {
+  readonly default?: string;
+  readonly transform?: 'none' | 'sanitize';
+  readonly disallowRegex?: string;
+  readonly replaceCharacter?: string;
+}
+
 const FIELD_VALUE_LOCAL_NAME = 'FIELD_VALUE_LOCAL_NAME';
 type Placeholder =
   | { type: 'UUID' }
@@ -49,7 +62,8 @@ export function generateSubjectByTemplate(
   template: string | undefined,
   ownerSubject: Rdf.Iri | undefined,
   composite: CompositeValue | undefined,
-  replacer: SubjectReplacer = makeDefaultSubjectReplacer()
+  templateSettings?: SubjectTemplateSettings,
+  replacer: SubjectReplacer = makeDefaultSubjectReplacer(templateSettings)
 ): Rdf.Iri {
   if (composite && !CompositeValue.isPlaceholder(composite.subject)) {
     return composite.subject;
@@ -85,18 +99,25 @@ export function wasIriGeneratedByTemplate(
   generatedIri: string,
   template: string,
   ownerSubject: Rdf.Iri | undefined,
-  composite: CompositeValue | undefined
+  composite: CompositeValue | undefined,
+  templateSettings?: SubjectTemplateSettings
 ): boolean {
-  const replacer = makeDefaultSubjectReplacer();
+  const replacer = makeDefaultSubjectReplacer(templateSettings);
   const escapeTable: { [K in Placeholder['type']]: string | undefined } = {
     UUID: uuid.v4(),
     FieldValue: undefined,
     FIELD_VALUE_LOCAL_NAME: undefined,
   };
-  const newGeneratedIri = generateSubjectByTemplate(template, ownerSubject, composite, (p, comp) => {
-    const escaped = escapeTable[p.type];
-    return escaped ? escaped : replacer(p, comp);
-  });
+  const newGeneratedIri = generateSubjectByTemplate(
+    template,
+    ownerSubject,
+    composite,
+    templateSettings,
+    (p, comp) => {
+      const escaped = escapeTable[p.type];
+      return escaped ? escaped : replacer(p, comp);
+    }
+  );
   const regexpEscaped = escapeRegExp(newGeneratedIri.value).replace(
     escapeRegExp(escapeTable.UUID),
     '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
@@ -104,22 +125,20 @@ export function wasIriGeneratedByTemplate(
   return new RegExp(regexpEscaped).test(generatedIri);
 }
 
-export function makeDefaultSubjectReplacer(): SubjectReplacer {
+export function makeDefaultSubjectReplacer(templateSettings?: SubjectTemplateSettings): SubjectReplacer {
+  const { placeholders: fields = {} } = templateSettings || {};
   return (placeholder, composite) => {
     if (placeholder.type === 'UUID') {
       return uuid.v4();
-    } else if (
-      composite &&
-      (placeholder.type === 'FieldValue' || placeholder.type === FIELD_VALUE_LOCAL_NAME) &&
-      composite.definitions.has(placeholder.id)
-    ) {
-      const state = composite.fields.get(placeholder.id);
+    } else if (placeholder.type === 'FieldValue' || placeholder.type === FIELD_VALUE_LOCAL_NAME) {
+      const fieldSettings = Object.prototype.hasOwnProperty.call(fields, placeholder.id) ? fields[placeholder.id] : {};
+      const state = composite ? composite.fields.get(placeholder.id) : undefined;
       const first = (state ? state.values.first() : undefined) || FieldValue.empty;
-      const valueContent = FieldValue.isAtomic(first) ? first.value.value : '';
+      const valueContent = FieldValue.isAtomic(first) ? first.value.value : fieldSettings.default || '';
       if (placeholder.type === FIELD_VALUE_LOCAL_NAME && valueContent) {
-        return Rdf.getLocalName(valueContent);
+        return transformIriPart(Rdf.getLocalName(valueContent), fieldSettings);
       } else {
-        return encodeIri(valueContent);
+        return transformIriPart(valueContent, fieldSettings);
       }
     } else {
       return '';
@@ -386,11 +405,25 @@ export function fieldInitialState(def: FieldDefinition): FieldState {
  * </ul>
  */
 const DISALLOWED_CHARACTERS = /[\u0000-\u0020<>:?*"|/\\&$@=+,#\u007f-\u00ff%\s]/gi;
-const COLLAPSE_UNDERSCORES = /_+/gi;
 
 export function encodeIri(fileName: string) {
-  let transformed = fileName;
-  transformed = transformed.replace(DISALLOWED_CHARACTERS, '_');
-  transformed = transformed.replace(COLLAPSE_UNDERSCORES, '_');
+  return transformIriPart(fileName, {});
+}
+
+function transformIriPart(value: string, settings: SubjectTemplateFieldSettings): string {
+  if (settings.transform === 'none') {
+    return value;
+  }
+
+  const disallowRegex = settings.disallowRegex
+    ? new RegExp(settings.disallowRegex, 'gi')
+    : DISALLOWED_CHARACTERS;
+  const replaceCharacter = settings.replaceCharacter === undefined ? '_' : settings.replaceCharacter;
+  const collapseRegex = replaceCharacter ? new RegExp(`(?:${replaceCharacter})+`, 'gi') : undefined;
+  let transformed = value;
+  transformed = transformed.replace(disallowRegex, replaceCharacter);
+  if (collapseRegex) {
+    transformed = transformed.replace(collapseRegex, replaceCharacter);
+  }
   return transformed;
 }
