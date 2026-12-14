@@ -885,6 +885,23 @@ fieldset[disabled] .form-control {
   }
 }
 
+.semantic-form-subject-input {
+  margin: 12px 0;
+
+  &__header {
+    display: flex;
+  }
+
+  &__label {
+    font-weight: bold;
+  }
+
+  &__suggest-label {
+    margin-left: 5px;
+    opacity: 0.8;
+  }
+}
+
 .form-switch {
   &__content {
     width: 100%;

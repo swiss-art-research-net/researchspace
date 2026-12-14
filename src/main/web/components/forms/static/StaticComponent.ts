@@ -24,11 +24,14 @@ import { Component } from 'platform/api/components';
 import { FieldDefinition } from '../FieldDefinition';
 import { FieldValue } from '../FieldValues';
 import { InputKind } from '../inputs/InputCommpons';
+import { Rdf } from 'platform/api/rdf';
 
 export interface StaticFieldProps extends HTMLAttributes<HTMLElement> {
   for?: string;
   definition?: FieldDefinition;
   model?: FieldValue;
+  setSuggestSubject?: (suggest: boolean) => void;
+  updateSubject?: (subject: Rdf.Iri) => void;
 }
 
 export abstract class StaticComponent<P extends StaticFieldProps, S> extends Component<P, S> {

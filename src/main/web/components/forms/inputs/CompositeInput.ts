@@ -63,7 +63,12 @@ export interface CompositeInputProps extends SingleValueInputProps {
   newSubjectTemplate?: string;
   children?: ReactNode;
 
-/**
+  /** Allows semantic-form-subject-input to edit this composite's subject IRI. */
+  defaultEditSubject?: boolean;
+  /** Generates the subject from newSubjectTemplate while enabled. */
+  defaultSuggestSubject?: boolean;
+
+  /**
    * Optional to hide or show the subject link button.
    */
   showSubjectLink?: boolean;
@@ -149,7 +154,14 @@ export class CompositeInput extends SingleValueInput<ComponentProps, {}> {
       items.filter((item, fieldId) => handler.inputs.has(fieldId)).toMap();
 
     const definitions = filterUnusedFields(handler.definitions);
-    const rawComposite = createRawComposite(props.value, definitions, handler.configurationErrors);
+    let rawComposite = createRawComposite(props.value, definitions, handler.configurationErrors);
+    if (props.defaultEditSubject) {
+      rawComposite = CompositeValue.set(rawComposite, {
+        subject: generateSubjectByTemplate(props.newSubjectTemplate, undefined, rawComposite),
+        editableSubject: true,
+        suggestSubject: Boolean(props.defaultSuggestSubject),
+      });
+    }
 
     this.compositeState = DataState.Loading;
     this.inputStates.clear();
@@ -185,7 +197,7 @@ export class CompositeInput extends SingleValueInput<ComponentProps, {}> {
       return;
     }
 
-    const newValue = reduceFieldValue(def.id, oldValue, reducer);
+    const newValue = this.setSuggestedSubject(reduceFieldValue(def.id, oldValue, reducer));
     if (this.isInputLoading(def.id)) {
       this.inputStates.set(def.id, READY_INPUT_STATE);
     } else {
@@ -280,7 +292,9 @@ render() {
       this.getHandler().handlers,
       this.dataStateForField,
       this.onFieldValuesChanged,
-      this.onMountInput
+      this.onMountInput,
+      this.setSuggestSubject,
+      this.updateSubject
     );
     
     const subject = (this.props.value as any)?.['subject'];
@@ -323,6 +337,39 @@ render() {
     }
     refs[inputIndex] = inputRef;
   };
+
+  private setSuggestSubject = (suggest: boolean) => {
+    this.props.updateValue((model) => {
+      if (!(FieldValue.isComposite(model) && model.editableSubject)) {
+        return model;
+      }
+      const updated = CompositeValue.set(model, { suggestSubject: suggest });
+      return suggest ? this.setSuggestedSubject(updated, true) : updated;
+    });
+  };
+
+  private updateSubject = (subject: Rdf.Iri) => {
+    this.props.updateValue((model) => {
+      if (!(FieldValue.isComposite(model) && model.editableSubject)) {
+        return model;
+      }
+      return CompositeValue.set(model, { subject, suggestSubject: false });
+    });
+  };
+
+  private setSuggestedSubject(model: CompositeValue, force = false): CompositeValue {
+    if (!(model.editableSubject && model.suggestSubject)) {
+      return model;
+    }
+    const subject = generateSubjectByTemplate(
+      this.props.newSubjectTemplate,
+      undefined,
+      CompositeValue.set(model, { subject: Rdf.iri('') })
+    );
+    return force || subject.value !== model.subject.value
+      ? CompositeValue.set(model, { subject })
+      : model;
+  }
 
   static makeHandler(props: SingleValueHandlerProps<CompositeInputProps>): CompositeHandler {
     return new CompositeHandler(props);

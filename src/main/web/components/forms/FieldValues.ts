@@ -167,6 +167,10 @@ export namespace FieldState {
 export interface CompositeValue {
   readonly type: 'composite';
   readonly subject: Rdf.Iri;
+  /** Whether the subject can be changed through semantic-form-subject-input. */
+  readonly editableSubject?: boolean;
+  /** Whether the subject is currently generated from newSubjectTemplate. */
+  readonly suggestSubject?: boolean;
   readonly definitions: Immutable.Map<string, FieldDefinition>;
   /**
    * Discriminator field value for form switch component to match composite value
