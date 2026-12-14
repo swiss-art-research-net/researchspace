@@ -20,7 +20,7 @@ export interface SubjectInputProps extends StaticFieldProps {}
 
 export class SubjectInput extends StaticComponent<SubjectInputProps, {}> {
   render() {
-    const { model, subjectInputDisabled } = this.props;
+    const { model } = this.props;
     if (!model || !FieldValue.isComposite(model)) {
       return null;
     }
@@ -36,7 +36,6 @@ export class SubjectInput extends StaticComponent<SubjectInputProps, {}> {
                 type='checkbox'
                 checked={Boolean(model.suggestSubject)}
                 onChange={this.onChangeSuggestingMode}
-                disabled={subjectInputDisabled}
               />
               )
             </label>
@@ -45,8 +44,6 @@ export class SubjectInput extends StaticComponent<SubjectInputProps, {}> {
         <input
           className='semantic-form-subject-input__input form-control'
           readOnly={!model.editableSubject}
-          disabled={subjectInputDisabled}
-          aria-label='IRI'
           value={model.subject.value}
           onChange={this.onChangeSubject}
         />

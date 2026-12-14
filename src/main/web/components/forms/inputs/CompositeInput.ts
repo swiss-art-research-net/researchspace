@@ -157,6 +157,7 @@ export class CompositeInput extends SingleValueInput<ComponentProps, {}> {
     let rawComposite = createRawComposite(props.value, definitions, handler.configurationErrors);
     if (props.defaultEditSubject) {
       rawComposite = CompositeValue.set(rawComposite, {
+        subject: generateSubjectByTemplate(props.newSubjectTemplate, undefined, rawComposite),
         editableSubject: true,
         suggestSubject: Boolean(props.defaultSuggestSubject),
       });
@@ -174,9 +175,6 @@ export class CompositeInput extends SingleValueInput<ComponentProps, {}> {
       .observe({
         value: (change) => {
           let loaded = change(rawComposite);
-          if (CompositeValue.isPlaceholder(rawComposite.subject) && loaded.editableSubject) {
-            loaded = this.generateSubject(loaded);
-          }
           if (FieldValue.isComposite(props.value)) {
             loaded = mergeInitialValues(loaded, props.value);
           }
@@ -202,8 +200,6 @@ export class CompositeInput extends SingleValueInput<ComponentProps, {}> {
     const newValue = this.setSuggestedSubject(reduceFieldValue(def.id, oldValue, reducer));
     if (this.isInputLoading(def.id)) {
       this.inputStates.set(def.id, READY_INPUT_STATE);
-    } else if (!oldValue.subject.equals(newValue.subject)) {
-      this.revalidateSubjectChange(oldValue, newValue);
     } else {
       this.startValidatingField(def, oldValue, newValue);
     }
@@ -298,8 +294,7 @@ render() {
       this.onFieldValuesChanged,
       this.onMountInput,
       this.setSuggestSubject,
-      this.updateSubject,
-      this.compositeState === DataState.Loading
+      this.updateSubject
     );
     
     const subject = (this.props.value as any)?.['subject'];
@@ -349,9 +344,7 @@ render() {
         return model;
       }
       const updated = CompositeValue.set(model, { suggestSubject: suggest });
-      const changed = suggest ? this.setSuggestedSubject(updated, true) : updated;
-      this.revalidateSubjectChange(model, changed);
-      return changed;
+      return suggest ? this.setSuggestedSubject(updated, true) : updated;
     });
   };
 
@@ -360,9 +353,7 @@ render() {
       if (!(FieldValue.isComposite(model) && model.editableSubject)) {
         return model;
       }
-      const changed = CompositeValue.set(model, { subject, suggestSubject: false });
-      this.revalidateSubjectChange(model, changed);
-      return changed;
+      return CompositeValue.set(model, { subject, suggestSubject: false });
     });
   };
 
@@ -370,26 +361,14 @@ render() {
     if (!(model.editableSubject && model.suggestSubject)) {
       return model;
     }
-    const subject = this.generateSubject(model).subject;
-    return force || subject.value !== model.subject.value
-      ? CompositeValue.set(model, { subject })
-      : model;
-  }
-
-  private generateSubject(model: CompositeValue): CompositeValue {
     const subject = generateSubjectByTemplate(
       this.props.newSubjectTemplate,
       undefined,
       CompositeValue.set(model, { subject: Rdf.iri('') })
     );
-    return CompositeValue.set(model, { subject });
-  }
-
-  private revalidateSubjectChange(previous: CompositeValue, next: CompositeValue) {
-    if (previous.subject.equals(next.subject)) {
-      return;
-    }
-    next.definitions.forEach((definition) => this.startValidatingField(definition, previous, next));
+    return force || subject.value !== model.subject.value
+      ? CompositeValue.set(model, { subject })
+      : model;
   }
 
   static makeHandler(props: SingleValueHandlerProps<CompositeInputProps>): CompositeHandler {
@@ -471,11 +450,8 @@ class CompositeHandler implements SingleValueHandler {
     const sourceValue: CompositeValue = FieldValue.isComposite(value) ? value : createRawComposite(value);
 
     const ownerSubject = FieldValue.isComposite(owner) ? owner.subject : undefined;
-    const templateValue = sourceValue.editableSubject && sourceValue.suggestSubject
-      ? CompositeValue.set(sourceValue, { subject: Rdf.iri('') })
-      : sourceValue;
     return CompositeValue.set(sourceValue, {
-      subject: generateSubjectByTemplate(this.newSubjectTemplate, ownerSubject, templateValue),
+      subject: generateSubjectByTemplate(this.newSubjectTemplate, ownerSubject, sourceValue),
     });
   }
 }

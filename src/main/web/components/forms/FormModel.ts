@@ -333,8 +333,8 @@ export function tryBeginValidation(
   const compositeChange = Kefir.zip<FieldValue>(streams.toArray()).map((validated) => {
     const change: CompositeChange = (currentComposite) => {
       const current = currentComposite.fields.get(field.id);
-      if (!Immutable.is(current.values, newValues) || !currentComposite.subject.equals(newComposite.subject)) {
-        // Field or subject is changed before completion of validation, so discard result.
+      if (!Immutable.is(current.values, newValues)) {
+        // field is changed before completion of validation, so discard result
         return currentComposite;
       }
       const fields = currentComposite.fields.update(field.id, (state) =>

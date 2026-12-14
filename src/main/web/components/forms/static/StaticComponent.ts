@@ -30,7 +30,6 @@ export interface StaticFieldProps extends HTMLAttributes<HTMLElement> {
   for?: string;
   definition?: FieldDefinition;
   model?: FieldValue;
-  subjectInputDisabled?: boolean;
   setSuggestSubject?: (suggest: boolean) => void;
   updateSubject?: (subject: Rdf.Iri) => void;
 }
