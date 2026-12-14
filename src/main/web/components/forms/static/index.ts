@@ -23,3 +23,4 @@ export * from './Description';
 export { FormErrors, type FormErrorsProps } from './FormErrors';
 export * from './Label';
 export { RecoverNotification, type RecoverNotificationProps } from './RecoverNotification';
+export { SubjectInput, type SubjectInputProps } from './SubjectInput';

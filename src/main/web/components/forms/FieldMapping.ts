@@ -27,6 +27,7 @@ import {
   componentDisplayName,
   universalChildren,
 } from 'platform/components/utils';
+import { Rdf } from 'platform/api/rdf';
 
 import { FieldDefinition, FieldDefinitionProp } from './FieldDefinition';
 import { CompositeValue, FieldError, ErrorKind, DataState, FieldState } from './FieldValues';
@@ -208,7 +209,9 @@ export function renderFields(
   inputHandlers: Immutable.Map<string, ReadonlyArray<MultipleValuesHandler>>,
   getDataState: (fieldId: string) => DataState,
   onValuesChanged: (field: FieldDefinition, reducer: (previous: ValuesWithErrors) => ValuesWithErrors) => void,
-  onInputMounted: (inputId: string, index: number, input: MultipleValuesInput<any, any>) => void
+  onInputMounted: (inputId: string, index: number, input: MultipleValuesInput<any, any>) => void,
+  setSuggestSubject?: (suggest: boolean) => void,
+  updateSubject?: (subject: Rdf.Iri) => void
 ) {
   const inputIndices = new Map<string, number>();
 
@@ -261,7 +264,7 @@ export function renderFields(
       );
     } else if (FieldMapping.isStatic(mapping)) {
       const { element } = mapping;
-      const override: Partial<StaticFieldProps> = { model };
+      const override: Partial<StaticFieldProps> = { model, setSuggestSubject, updateSubject };
       if (element.props.for) {
         const definition = model.definitions.get(element.props.for);
         if (!definition) {
