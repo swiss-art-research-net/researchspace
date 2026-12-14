@@ -30,6 +30,7 @@ interface CompositePatch {
   readonly type: typeof CompositeValue.type;
   /** RDF IRI represented in the N3 format */
   readonly subject: string;
+  readonly suggestSubject?: boolean;
   /** RDF node represented in the N3 format */
   readonly discriminator?: string;
   readonly fields: { readonly [fieldId: string]: FieldPatch };
@@ -96,10 +97,13 @@ function computeCompositePatch(base: CompositeValue, changed: CompositeValue): V
   base.fields.forEach((baseState, fieldId) => visit(fieldId, baseState, changed.fields.get(fieldId)));
   changed.fields.forEach((changedState, fieldId) => visit(fieldId, base.fields.get(fieldId), changedState));
 
-  return hasAtLeastOnePatch
+  const subjectChanged = !equalRdfTerms(base.subject, changed.subject);
+  const suggestSubjectChanged = base.suggestSubject !== changed.suggestSubject;
+  return hasAtLeastOnePatch || subjectChanged || suggestSubjectChanged
     ? {
         type: CompositeValue.type,
         subject: turtle.serialize.nodeToN3(changed.subject),
+        suggestSubject: changed.suggestSubject,
         fields: patchFields,
       }
     : null;
@@ -133,6 +137,7 @@ function asPatch(value: FieldValue): ValuePatch {
       return {
         type: CompositeValue.type,
         subject: turtle.serialize.nodeToN3(value.subject),
+        suggestSubject: value.suggestSubject,
         discriminator: value.discriminator ? turtle.serialize.nodeToN3(value.discriminator) : undefined,
         fields: value.fields
           .map(
@@ -175,10 +180,6 @@ function applyCompositePatch(base: CompositeValue, patch: CompositePatch): Field
     return asValue(patch);
   }
 
-  if (!patch.fields) {
-    return base;
-  }
-
   const fields = base.fields
     .map((baseState, fieldId) => {
       const statePatch = patch.fields[fieldId];
@@ -186,7 +187,12 @@ function applyCompositePatch(base: CompositeValue, patch: CompositePatch): Field
     })
     .toMap();
 
-  return CompositeValue.set(base, { fields });
+  const subject = tryDeserializeN3(patch.subject);
+  return CompositeValue.set(base, {
+    fields,
+    subject: subject instanceof Rdf.Iri ? subject : base.subject,
+    suggestSubject: typeof patch.suggestSubject === 'boolean' ? patch.suggestSubject : base.suggestSubject,
+  });
 }
 
 function applyFieldPatch(base: FieldState, patch: FieldPatch): FieldState {
@@ -243,6 +249,7 @@ function asValue(patch: ValuePatch): FieldValue {
           type: CompositeValue.type,
           definitions: Immutable.Map<string, FieldDefinition>(),
           subject: subjectIri,
+          suggestSubject: typeof patch.suggestSubject === 'boolean' ? patch.suggestSubject : undefined,
           discriminator,
           fields: Immutable.Map<string, FieldState>(states),
           errors: FieldError.noErrors,
