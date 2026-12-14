@@ -20,6 +20,7 @@
 import { HTMLAttributes } from 'react';
 
 import { Component } from 'platform/api/components';
+import { Rdf } from 'platform/api/rdf';
 
 import { FieldDefinition } from '../FieldDefinition';
 import { FieldValue } from '../FieldValues';
@@ -29,6 +30,8 @@ export interface StaticFieldProps extends HTMLAttributes<HTMLElement> {
   for?: string;
   definition?: FieldDefinition;
   model?: FieldValue;
+  setSuggestSubject?: (suggest: boolean) => void;
+  updateSubject?: (subject: Rdf.Iri) => void;
 }
 
 export abstract class StaticComponent<P extends StaticFieldProps, S> extends Component<P, S> {

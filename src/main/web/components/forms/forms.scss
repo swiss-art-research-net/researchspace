@@ -25,6 +25,14 @@ $loading-error-color: $color-danger-text;
 
 $form-group-margin-bottom: 15px; //bootstrap variable
 
+.semantic-form-subject-input {
+  margin: 12px 0;
+
+  &__header { display: flex; }
+  &__label { font-weight: bold; }
+  &__suggest-label { margin-left: 5px; opacity: 0.8; }
+}
+
 //Bootstrap mixin override
 @mixin form-control-validation($color, $border-color, $border-bg-color) {
   // Color the label and help text
